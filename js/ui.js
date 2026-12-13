@@ -15,6 +15,8 @@
   UI.pwdInputOpen = false;
   UI.devPanelOpen = false;
   UI.devInput = '';
+  UI.devPwdBtns = [];
+  UI.devBtns = [];
 
   UI.currentAvatar = function () {
     var v = A.storageGet('zy_avatar');
@@ -131,46 +133,98 @@
     if (UI.devPanelOpen) UI.drawDevPanel(ctx);
   };
 
-  UI.drawAvatarPicker = function (ctx) { /* 略，保持原样 */ };
-
-  // ---- 密码输入 ----
-  UI.drawPwdInput = function (ctx) {
+  UI.drawAvatarPicker = function (ctx) {
     var DW = A.DW, DH = A.DH;
     ctx.save();
-    ctx.fillStyle = 'rgba(30,26,20,0.8)'; ctx.fillRect(0, 0, DW, DH);
-    var pw = 300, ph = 200, px = (DW - pw)/2, py = (DH - ph)/2;
+    ctx.fillStyle = 'rgba(30,26,20,0.7)'; ctx.fillRect(0, 0, DW, DH);
+    var n = C.AVATARS.length, ar = 60, gap = 28;
+    var gridW = n * (ar * 2) + (n - 1) * gap;
+    var pw = gridW + 80, ph = 320;
+    var px = (DW - pw) / 2, py = (DH - ph) / 2;
     ctx.fillStyle = '#f4f0e4'; R.roundRect(ctx, px, py, pw, ph, 16); ctx.fill();
     ctx.strokeStyle = '#3a3126'; ctx.lineWidth = 5; R.roundRect(ctx, px, py, pw, ph, 16); ctx.stroke();
-    R.font(ctx, 30, true); ctx.fillStyle = '#5a4a34'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('输入密码', DW/2, py+50);
-    
-    // 密码框
-    ctx.fillStyle = '#e8e0d0'; R.roundRect(ctx, px+50, py+90, 200, 50, 8); ctx.fill();
-    ctx.strokeStyle = '#888'; ctx.lineWidth = 2; R.roundRect(ctx, px+50, py+90, 200, 50, 8); ctx.stroke();
-    ctx.fillStyle = '#a8402c'; R.font(ctx, 36, true);
-    var stars = ''; for (var i=0; i<UI.devInput.length; i++) stars += '●';
-    ctx.fillText(stars, DW/2, py+115);
-
-    UI.buttons.pwdOk = { x: px+80, y: py+160, w: 140, h: 40 };
-    R.redButton(ctx, { x: px+80, y: py+160, w: 140, h: 40, label: '确定', fs: 24 });
+    R.font(ctx, 36, true); ctx.fillStyle = '#5a4a34'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('选择头像', DW / 2, py + 48);
+    var startX = (DW - gridW) / 2 + ar;
+    var cy = py + 160;
+    var cur = UI.currentAvatar();
+    UI.avatarButtons = [];
+    for (var i = 0; i < n; i++) {
+      var cx = startX + i * (ar * 2 + gap);
+      var sel = (C.AVATARS[i] === cur);
+      R.avatar(ctx, cx, cy, ar, C.AVATARS[i], sel);
+      R.font(ctx, 24, true);
+      ctx.fillStyle = sel ? '#b8860b' : '#6a5c42';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(C.AVATAR_LABELS[C.AVATARS[i]], cx, cy + ar + 24);
+      UI.avatarButtons.push({ x: cx - ar, y: cy - ar, w: ar * 2, h: ar * 2, ch: C.AVATARS[i] });
+    }
     ctx.restore();
   };
 
-  // 模拟键盘输入（你需要让 adapter 的输入事件支持键盘）
+  // ---- 密码输入（带虚拟数字键盘） ----
+  UI.drawPwdInput = function (ctx) {
+    var DW = A.DW, DH = A.DH;
+    ctx.save();
+    ctx.fillStyle = 'rgba(30,26,20,0.85)'; ctx.fillRect(0, 0, DW, DH);
+    var pw = 300, ph = 380, px = (DW - pw)/2, py = (DH - ph)/2;
+    ctx.fillStyle = '#f4f0e4'; R.roundRect(ctx, px, py, pw, ph, 16); ctx.fill();
+    ctx.strokeStyle = '#3a3126'; ctx.lineWidth = 5; R.roundRect(ctx, px, py, pw, ph, 16); ctx.stroke();
+    
+    R.font(ctx, 28, true); ctx.fillStyle = '#5a4a34'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('输入开发者密码', DW/2, py+36);
+    
+    ctx.fillStyle = '#e8e0d0'; R.roundRect(ctx, px+50, py+70, 200, 50, 8); ctx.fill();
+    ctx.strokeStyle = '#888'; ctx.lineWidth = 2; R.roundRect(ctx, px+50, py+70, 200, 50, 8); ctx.stroke();
+    ctx.fillStyle = '#a8402c'; R.font(ctx, 36, true);
+    var stars = ''; for (var i=0; i<UI.devInput.length; i++) stars += '●';
+    ctx.fillText(stars, DW/2, py+95);
+
+    var keys = ['1','2','3','4','5','6','7','8','9','清空','0','确定'];
+    UI.devPwdBtns = [];
+    var kw = 60, kh = 40, gapX = 20, gapY = 15;
+    var startX = px + (pw - (3*kw + 2*gapX))/2;
+    var startY = py + 140;
+    
+    for (var k = 0; k < keys.length; k++) {
+      var row = Math.floor(k / 3), col = k % 3;
+      var kx = startX + col * (kw + gapX);
+      var ky = startY + row * (kh + gapY);
+      var isOk = keys[k] === '确定';
+      var isClr = keys[k] === '清空';
+      
+      ctx.fillStyle = isOk ? '#c0392b' : (isClr ? '#7f8c8d' : '#ecf0f1');
+      R.roundRect(ctx, kx, ky, kw, kh, 8); ctx.fill();
+      ctx.strokeStyle = '#bdc3c7'; ctx.lineWidth = 1; R.roundRect(ctx, kx, ky, kw, kh, 8); ctx.stroke();
+      
+      ctx.fillStyle = (isOk || isClr) ? '#fff' : '#2c3e50';
+      R.font(ctx, 22, true);
+      ctx.fillText(keys[k], kx + kw/2, ky + kh/2);
+      
+      UI.devPwdBtns.push({ x: kx, y: ky, w: kw, h: kh, key: keys[k] });
+    }
+    ctx.restore();
+  };
+
   UI.onDevPwdDown = function (x, y) {
-    if (R.inside(UI.buttons.pwdOk, x, y)) {
-      if (UI.devInput === '1030') {
-        UI.pwdInputOpen = false;
-        UI.devPanelOpen = true;
-      } else {
-        UI.toast('密码错误');
-        UI.devInput = '';
-        UI.pwdInputOpen = false;
+    for (var i = 0; i < UI.devPwdBtns.length; i++) {
+      var b = UI.devPwdBtns[i];
+      if (R.inside(b, x, y)) {
+        if (b.key === '清空') UI.devInput = '';
+        else if (b.key === '确定') {
+          if (UI.devInput === '1030') {
+            UI.pwdInputOpen = false;
+            UI.devPanelOpen = true;
+            ZY.UI.toast('开发者模式已开启');
+          } else {
+            ZY.UI.toast('密码错误');
+            UI.devInput = '';
+          }
+        } else {
+          if (UI.devInput.length < 4) UI.devInput += b.key;
+        }
+        return;
       }
-    } else {
-      // 简化处理：点击外部直接取消
-      // 真实环境里如果没键盘，建议给数字键盘的绘制
-      UI.pwdInputOpen = false;
     }
   };
 
@@ -213,10 +267,9 @@
     UI.devBtns.forEach(function(b){
       if (R.inside(b, x, y)) {
         if (b.id === 'money') { G.p.mantou += 100; G.e.mantou += 100; ZY.UI.toast('已加馒头'); }
-        if (b.id === 'kill') { ZY.Enemies.clearAll(); ZY.UI.toast('已清怪'); }
+        if (b.id === 'kill') { if(ZY.Enemies.clearAll) ZY.Enemies.clearAll(); else ZY.Enemies.reset(); ZY.UI.toast('已清怪'); }
         if (b.id === 'heart') { G.p.hearts = 3; G.e.hearts = 3; ZY.UI.toast('已满血'); }
         if (b.id === 'general') {
-          // 强行在两边放一个满级武将
           ['p', 'e'].forEach(function(side){
             var S = G[side];
             var pos = ZY.Map.buildOf(side)[0];
@@ -286,13 +339,12 @@
       ctx.restore();
     }
 
-    // 征兵按钮（单人 P1；双人 P1和P2）
+    // 征兵按钮
     if (G.isPvp) {
       UI.buttons.recruitP1 = { x: DW / 2 - 140, y: L.btnY, w: 280, h: 80, label: 'P1 征兵', fs: 32, bun: ZY.Board.recruitCost(G.p) };
       UI.buttons.recruitP1.disabled = G.p.mantou < UI.buttons.recruitP1.bun;
       R.redButton(ctx, UI.buttons.recruitP1);
 
-      // P2 按钮翻转，放顶部
       ctx.save(); ctx.translate(DW/2, 60); ctx.rotate(Math.PI); 
       R.redButton(ctx, { x: -140, y: -40, w: 280, h: 80, label: 'P2 征兵', fs: 32, bun: ZY.Board.recruitCost(G.e), disabled: G.e.mantou < ZY.Board.recruitCost(G.e) });
       ctx.restore();
@@ -381,8 +433,126 @@
     R.darkButton(ctx, UI.buttons.home);
   };
 
+  // ---- 兵器库 ----
   UI.drawWeaponLib = function (ctx) {
-    // 由于代码太长，请直接使用你原版的这整个函数，不用改
+    var DW = A.DW, DH = A.DH;
+    var W = ZY.Weapon, C2 = C;
+    R.paper(ctx, DW, DH);
+
+    ctx.save();
+    R.font(ctx, 48, true); ctx.fillStyle = '#8a3a28'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('兵器库', DW / 2, 60); ctx.restore();
+    UI.buttons.wlibBack = { x: 20, y: 28, w: 110, h: 56, label: '返回', fs: 28 };
+    R.darkButton(ctx, UI.buttons.wlibBack);
+
+    UI.weaponSlots = [];
+    var slotW = 108, slotH = 130, slotGap = 12;
+    var slotsW = 5 * slotW + 4 * slotGap;
+    var slotStartX = (DW - slotsW) / 2;
+    var slotY = 110;
+    ctx.save();
+    R.font(ctx, 24, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (var i = 0; i < C2.GENERAL_NAMES.length; i++) {
+      var name = C2.GENERAL_NAMES[i];
+      var sx = slotStartX + i * (slotW + slotGap);
+      ctx.fillStyle = 'rgba(60,50,40,0.12)'; R.roundRect(ctx, sx, slotY, slotW, slotH, 10); ctx.fill();
+      ctx.strokeStyle = '#8a6a40'; ctx.lineWidth = 2; R.roundRect(ctx, sx, slotY, slotW, slotH, 10); ctx.stroke();
+      ctx.fillStyle = '#5a4a30'; R.font(ctx, 26, true); ctx.fillText(name, sx + slotW / 2, slotY + 22);
+      
+      var eq = W.equipped(name);
+      if (eq) {
+        var qCfg = C2.WEAPON_QUALITY[eq.quality];
+        ctx.fillStyle = qCfg.color; R.roundRect(ctx, sx + 14, slotY + 42, slotW - 28, 40, 6); ctx.fill();
+        ctx.fillStyle = '#fff'; R.font(ctx, 20, true); ctx.fillText(eq.name, sx + slotW / 2, slotY + 62);
+        ctx.fillStyle = '#6a5c42'; R.font(ctx, 18, false); ctx.fillText('+' + eq.dmg + ' 攻击', sx + slotW / 2, slotY + 100);
+        ctx.fillStyle = '#a04848'; R.font(ctx, 16, false); ctx.fillText('点击卸下', sx + slotW / 2, slotY + 118);
+      } else {
+        ctx.fillStyle = '#9a8a70'; R.font(ctx, 18, false);
+        ctx.fillText('未装备', sx + slotW / 2, slotY + 70); ctx.fillText('拖武器到此', sx + slotW / 2, slotY + 100);
+      }
+      UI.weaponSlots.push({ x: sx, y: slotY, w: slotW, h: slotH, name: name });
+    }
+    ctx.restore();
+
+    UI.weaponItems = [];
+    UI.weaponCraftBtns = [];
+    var listY = slotY + slotH + 24;
+    var itemW = 160, itemH = 90, itemGap = 10;
+    var perRow = Math.floor((DW - 32) / (itemW + itemGap));
+    var rowY = listY;
+
+    ctx.save();
+    C2.WEAPON_QUALITY_ORDER.forEach(function (qkey) {
+      var qCfg = C2.WEAPON_QUALITY[qkey];
+      ctx.fillStyle = qCfg.color; R.font(ctx, 28, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('● ' + qCfg.name + '（' + (qCfg.fragNeed > 0 ? qCfg.fragNeed + '碎片合成' : '成品掉落') + ' · 掉率' + (qCfg.drop * 100) + '%）', 24, rowY + 14);
+      rowY += 34;
+      
+      var pool = C2.WEAPONS.filter(function (w) { return w.quality === qkey; });
+      var col = 0;
+      for (var wi = 0; wi < pool.length; wi++) {
+        var wp = pool[wi];
+        var owns = W.owns(wp.id);
+        var fragN = W.fragCount(wp.id);
+        var need = qCfg.fragNeed;
+        var x = 24 + col * (itemW + itemGap);
+        var y = rowY;
+        
+        if (owns) ctx.fillStyle = qCfg.color;
+        else if (need > 0 && fragN > 0) ctx.fillStyle = 'rgba(120,110,90,0.25)';
+        else ctx.fillStyle = 'rgba(120,110,90,0.12)';
+        R.roundRect(ctx, x, y, itemW, itemH, 8); ctx.fill();
+        
+        ctx.strokeStyle = owns ? qCfg.color : 'rgba(80,70,60,0.4)';
+        ctx.lineWidth = owns ? 2 : 1; R.roundRect(ctx, x, y, itemW, itemH, 8); ctx.stroke();
+        
+        ctx.fillStyle = owns ? '#fff' : (fragN > 0 ? '#5a4a30' : '#9a8a70');
+        R.font(ctx, 22, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(wp.name, x + itemW / 2, y + 24);
+        
+        if (wp.owner) {
+          ctx.fillStyle = owns ? '#fff' : '#9a8a70'; R.font(ctx, 16, false);
+          ctx.fillText('【' + wp.owner + '专属】', x + itemW / 2, y + 46);
+        }
+        
+        if (owns) {
+          ctx.fillStyle = '#fff'; R.font(ctx, 18, true); ctx.fillText('+' + wp.dmg + ' 攻', x + itemW / 2, y + 70);
+          UI.weaponItems.push({ x: x, y: y, w: itemW, h: itemH, wid: wp.id, kind: 'owned' });
+        } else if (need > 0) {
+          ctx.fillStyle = fragN > 0 ? '#5a4a30' : '#9a8a70'; R.font(ctx, 18, false);
+          ctx.fillText(fragN + '/' + need + ' 碎片', x + itemW / 2, y + 70);
+          if (fragN >= need) {
+            var cbX = x + itemW / 2 - 40, cbY = y + itemH - 8;
+            UI.weaponCraftBtns.push({ x: cbX, y: cbY - 26, w: 80, h: 24, wid: wp.id });
+          }
+        } else {
+          ctx.fillStyle = '#9a8a70'; R.font(ctx, 16, false); ctx.fillText('未拥有', x + itemW / 2, y + 70);
+        }
+        col++;
+        if (col >= perRow) { col = 0; rowY += itemH + 12; }
+      }
+      if (col > 0) rowY += itemH + 12;
+      rowY += 8;
+    });
+    ctx.restore();
+
+    ctx.save();
+    UI.weaponCraftBtns.forEach(function (cb) {
+      ctx.fillStyle = '#e8a23a'; R.roundRect(ctx, cb.x, cb.y, cb.w, cb.h, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; R.font(ctx, 18, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('合成', cb.x + cb.w / 2, cb.y + cb.h / 2);
+    });
+    ctx.restore();
+
+    if (UI.weaponDrag) {
+      var wd = C2.WEAPON_MAP[UI.weaponDrag.wid];
+      var qC = C2.WEAPON_QUALITY[wd.quality];
+      ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = qC.color;
+      R.roundRect(ctx, UI.weaponDrag.x - 50, UI.weaponDrag.y - 22, 100, 44, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; R.font(ctx, 20, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(wd.name, UI.weaponDrag.x, UI.weaponDrag.y); ctx.restore();
+    }
+    drawToasts(ctx);
   };
 
   ZY.UI = UI;
